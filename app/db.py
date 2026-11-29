@@ -1,0 +1,53 @@
+"""PostgreSQL access layer.
+
+The app talks to Neon Postgres (Lakebase Postgres) through psycopg 3 with a
+connection pool. The pooled DATABASE_URL (hostname contains "-pooler") routes
+through Neon's PgBouncer in transaction mode, which is the recommended
+connection type for web application traffic. Schema migrations instead use
+DATABASE_URL_UNPOOLED (direct connection) - see db/migrations notes.
+
+Named prepared statements are disabled (prepare_threshold=None) because
+transaction-mode pooling reuses server sessions across clients.
+"""
+import os
+
+from flask import current_app
+from psycopg import Connection
+from psycopg_pool import ConnectionPool
+
+_pool: ConnectionPool | None = None
+
+
+def init_pool(database_url: str) -> ConnectionPool:
+    """Create the global connection pool. Called once from create_app()."""
+    global _pool
+    _pool = ConnectionPool(
+        conninfo=database_url,
+        min_size=1,
+        max_size=5,
+        open=True,
+        kwargs={"prepare_threshold": None},
+    )
+    return _pool
+
+
+def close_pool():
+    """Release all pooled connections (used by tests and shutdown)."""
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
+
+
+def get_conn() -> Connection:
+    """Borrow a connection from the pool (use as a context manager)."""
+    if _pool is None:
+        raise RuntimeError("Database pool not initialised")
+    return _pool.connection()
+
+
+def check() -> bool:
+    """Run a trivial query to prove end-to-end database connectivity."""
+    with get_conn() as conn:
+        row = conn.execute("SELECT 1").fetchone()
+        return row is not None and row[0] == 1
