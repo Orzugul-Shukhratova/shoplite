@@ -51,3 +51,43 @@ def check() -> bool:
     with get_conn() as conn:
         row = conn.execute("SELECT 1").fetchone()
         return row is not None and row[0] == 1
+
+
+# --- query helpers ---------------------------------------------------------
+# Every helper takes %s placeholders and a params tuple: user input never
+# travels inside the SQL string, so SQL injection has nothing to exploit.
+
+
+def fetch_one(sql: str, params=()) -> dict | None:
+    """Run a query returning at most one row, as a dict."""
+    with get_conn() as conn:
+        cur = conn.execute(sql, params)
+        row = cur.fetchone()
+        if row is None:
+            return None
+        return dict(zip([d.name for d in cur.description], row))
+
+
+def fetch_all(sql: str, params=()) -> list[dict]:
+    """Run a query returning all rows as dicts."""
+    with get_conn() as conn:
+        cur = conn.execute(sql, params)
+        cols = [d.name for d in cur.description]
+        return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+
+def execute(sql: str, params=()) -> int:
+    """Run a mutation (INSERT/UPDATE/DELETE); returns the affected row count."""
+    with get_conn() as conn:
+        cur = conn.execute(sql, params)
+        conn.commit()
+        return cur.rowcount
+
+
+def insert_returning(sql: str, params=()) -> dict:
+    """Run an INSERT ... RETURNING ... and return the new row as a dict."""
+    with get_conn() as conn:
+        cur = conn.execute(sql, params)
+        row = cur.fetchone()
+        conn.commit()
+        return dict(zip([d.name for d in cur.description], row))
