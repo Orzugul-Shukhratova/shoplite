@@ -1,5 +1,6 @@
 # Secrets & environment
 .env
+.env.local
 
 # Python
 __pycache__/
@@ -13,3 +14,5 @@ venv/
 # OS
 Thumbs.db
 .DS_Store
+.neon
+node_modules/
