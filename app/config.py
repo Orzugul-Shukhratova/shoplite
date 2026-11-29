@@ -4,6 +4,7 @@ Secrets never live in the code base: they come from .env locally and from
 the platform dashboard in production (see .env.example for the required keys).
 """
 import os
+from datetime import timedelta
 
 from dotenv import load_dotenv
 
@@ -15,6 +16,11 @@ class Config:
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-not-for-production")
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "dev-only-not-for-production")
+
+    # JWT lifetimes: short-lived access tokens limit the blast radius of a
+    # leaked token; the refresh token lets clients renew without re-login.
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+    JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=7)
 
     # PostgreSQL connection string (Neon in dev and production).
     DATABASE_URL = os.environ.get("DATABASE_URL", "")
