@@ -21,8 +21,10 @@ from dotenv import load_dotenv
 DB_DIR = Path(__file__).resolve().parent
 SCHEMA_FILE = DB_DIR / "schema.sql"
 SEED_FILE = DB_DIR / "seed.sql"
-# Explicit path: python-dotenv's auto-discovery misses .env when this script
-# runs from the db/ subdirectory (found during development - see defect log).
+# Load the project-root .env before reading DATABASE_URL_UNPOOLED. The call
+# itself is what matters: an early draft imported load_dotenv but never
+# called it, so the script exited with "DATABASE_URL_UNPOOLED is not set".
+# The explicit path is only for clarity; plain load_dotenv() also finds it.
 load_dotenv(DB_DIR.parent / ".env")
 
 # Reverse dependency order so FK references never block the drop.
