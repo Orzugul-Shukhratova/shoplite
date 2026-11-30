@@ -45,3 +45,81 @@ def validate_registration(data: dict) -> dict:
         errors["password"] = "Password must contain at least one letter and one digit."
 
     return errors
+
+
+# --- catalogue and checkout validation -------------------------------------
+
+
+def _to_number(value):
+    """Accept int/float/numeric string; return float or None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def validate_product(data: dict, partial: bool = False) -> dict:
+    """Validate product payloads.
+
+    partial=True validates only the fields actually present (PATCH-style
+    updates); partial=False requires the complete payload (creation).
+    """
+    errors: dict[str, str] = {}
+
+    if "name" in data or not partial:
+        name = str(data.get("name") or "").strip()
+        if not name:
+            errors["name"] = "Name is required."
+        elif len(name) < 2 or len(name) > 150:
+            errors["name"] = "Name must be 2-150 characters."
+
+    if "category_id" in data or not partial:
+        category_id = data.get("category_id")
+        if not isinstance(category_id, int) or isinstance(category_id, bool) or category_id < 1:
+            errors["category_id"] = "category_id must be a positive integer."
+
+    if "price" in data or not partial:
+        price = _to_number(data.get("price"))
+        if price is None or price <= 0 or price > 9_999_999:
+            errors["price"] = "Price must be a positive number."
+
+    if "stock" in data or not partial:
+        stock = data.get("stock")
+        if not isinstance(stock, int) or isinstance(stock, bool) or stock < 0:
+            errors["stock"] = "Stock must be a non-negative integer."
+
+    if "description" in data:
+        description = data.get("description")
+        if description is not None and (not isinstance(description, str) or len(description) > 2000):
+            errors["description"] = "Description must be text of at most 2000 characters."
+
+    if "image_url" in data:
+        image_url = data.get("image_url")
+        if image_url is not None and (not isinstance(image_url, str) or len(image_url) > 500):
+            errors["image_url"] = "image_url must be text of at most 500 characters."
+
+    if "is_active" in data and not isinstance(data.get("is_active"), bool):
+        errors["is_active"] = "is_active must be true or false."
+
+    return errors
+
+
+def validate_checkout(data: dict) -> dict:
+    """Validate the checkout payload (shipping address)."""
+    errors: dict[str, str] = {}
+
+    address = str(data.get("shipping_address") or "").strip()
+    if not address:
+        errors["shipping_address"] = "Shipping address is required."
+    elif len(address) < 10:
+        errors["shipping_address"] = "Shipping address must be at least 10 characters."
+    elif len(address) > 255:
+        errors["shipping_address"] = "Shipping address must be at most 255 characters."
+
+    return errors
