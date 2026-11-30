@@ -12,6 +12,7 @@ from flask.json.provider import DefaultJSONProvider
 from flask_jwt_extended import JWTManager
 
 from . import db
+from .admin import bp as admin_bp
 from .auth import bp as auth_bp
 from .cart import bp as cart_bp
 from .config import get_config
@@ -52,6 +53,7 @@ def create_app(config_name=None):
     app.register_blueprint(products_bp)
     app.register_blueprint(cart_bp)
     app.register_blueprint(orders_bp)
+    app.register_blueprint(admin_bp)
 
     @app.get("/api/health")
     def health():
