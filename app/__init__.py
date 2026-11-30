@@ -13,7 +13,9 @@ from flask_jwt_extended import JWTManager
 
 from . import db
 from .auth import bp as auth_bp
+from .cart import bp as cart_bp
 from .config import get_config
+from .products import bp as products_bp
 
 
 class ApiJSONProvider(DefaultJSONProvider):
@@ -46,6 +48,8 @@ def create_app(config_name=None):
     app.json = ApiJSONProvider(app)
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(products_bp)
+    app.register_blueprint(cart_bp)
 
     @app.get("/api/health")
     def health():
