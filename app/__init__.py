@@ -4,12 +4,33 @@ Application factory: every part of the app (blueprints, middleware, error
 handlers) is registered against the Flask app created here, so tests can
 build isolated instances with create_app().
 """
+from datetime import date, datetime
+from decimal import Decimal
+
 from flask import Flask, jsonify
+from flask.json.provider import DefaultJSONProvider
 from flask_jwt_extended import JWTManager
 
 from . import db
 from .auth import bp as auth_bp
 from .config import get_config
+
+
+class ApiJSONProvider(DefaultJSONProvider):
+    """JSON encoding tuned for API consumers.
+
+    Timestamps use ISO 8601 (easy to parse in JavaScript) and NUMERIC
+    columns become floats at the JSON boundary - the database keeps exact
+    NUMERIC values, conversion happens only for display.
+    """
+
+    @staticmethod
+    def default(o):
+        if isinstance(o, (datetime, date)):
+            return o.isoformat()
+        if isinstance(o, Decimal):
+            return float(o)
+        return DefaultJSONProvider.default(o)
 
 
 def create_app(config_name=None):
@@ -22,6 +43,7 @@ def create_app(config_name=None):
         db.init_pool(app.config["DATABASE_URL"])
 
     jwt = JWTManager(app)
+    app.json = ApiJSONProvider(app)
 
     app.register_blueprint(auth_bp)
 
