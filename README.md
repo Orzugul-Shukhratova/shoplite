@@ -81,22 +81,46 @@ deployment.
 
 ## API
 
-| Method | URI | Success | Errors |
-|---|---|---|---|
-| GET | /api/health | 200 | 503 |
-| POST | /api/auth/register | 201 | 400, 409 |
-| POST | /api/auth/login | 200 | 400, 401 |
-| POST | /api/auth/refresh | 200 | 401 |
-| GET | /api/auth/me | 200 | 401, 404 |
+All `/api/auth/me`, `/api/auth/refresh`, `/api/cart`, `/api/orders` and
+`/api/admin` routes expect an `Authorization: Bearer <token>` header.
 
-`/api/auth/me` and `/api/auth/refresh` expect an `Authorization: Bearer <token>`
-header.
+| Method | URI | Access | Success | Errors |
+|---|---|---|---|---|
+| GET | /api/health | public | 200 | 503 |
+| POST | /api/auth/register | public | 201 | 400, 409 |
+| POST | /api/auth/login | public | 200 | 400, 401 |
+| POST | /api/auth/refresh | token | 200 | 401 |
+| GET | /api/auth/me | token | 200 | 401, 404 |
+| GET | /api/products | public | 200 | 400 |
+| GET | /api/products/<id> | public | 200 | 404 |
+| POST | /api/products | admin | 201 | 400, 403, 409 |
+| PUT | /api/products/<id> | admin | 200 | 400, 403, 404, 409 |
+| DELETE | /api/products/<id> | admin | 200 | 403, 404, 409 |
+| GET | /api/cart | customer | 200 | 401 |
+| POST | /api/cart | customer | 200, 201 | 400, 401, 404, 409 |
+| PATCH | /api/cart/<id> | customer | 200 | 400, 401, 404, 409 |
+| DELETE | /api/cart/<id> | customer | 200 | 401, 404 |
+| DELETE | /api/cart | customer | 200 | 401 |
+| POST | /api/orders | customer | 201 | 400, 401, 409 |
+| GET | /api/orders | customer | 200 | 401 |
+| GET | /api/orders/<id> | owner/admin | 200 | 401, 404 |
+| POST | /api/orders/<id>/pay | owner | 200 | 401, 404, 409 |
+| POST | /api/orders/<id>/cancel | owner | 200 | 401, 404, 409 |
+| GET | /api/admin/orders | admin | 200 | 400, 403 |
+| PATCH | /api/admin/orders/<id>/status | admin | 200 | 400, 403, 404, 409 |
+| GET | /api/admin/stats | admin | 200 | 401, 403 |
+
+Checkout is a single database transaction: it locks the product rows behind
+the cart, re-checks stock, snapshots prices into `order_items`, decrements
+stock and empties the cart atomically. Order statuses follow a state machine
+(pending → paid → shipped → delivered, with cancellation allowed while active);
+cancelling restores stock.
 
 ## Status
 
 Implemented: six-table PostgreSQL schema with seed data, connection pooling,
-and the authentication API listed above.
+authentication API, product catalogue with search and filters, cart, checkout
+transaction, order history with payment simulation, and admin endpoints.
 
-Not built yet: products, cart and orders, the web interface, rate limiting and
-security headers, automated tests, and deployment. See the commit history for
-progress.
+Not built yet: the web interface, rate limiting and security headers,
+automated tests, and deployment. See the commit history for progress.
