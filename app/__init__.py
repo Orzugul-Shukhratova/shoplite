@@ -15,6 +15,7 @@ from . import db
 from .auth import bp as auth_bp
 from .cart import bp as cart_bp
 from .config import get_config
+from .orders import bp as orders_bp
 from .products import bp as products_bp
 
 
@@ -50,6 +51,7 @@ def create_app(config_name=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(cart_bp)
+    app.register_blueprint(orders_bp)
 
     @app.get("/api/health")
     def health():
