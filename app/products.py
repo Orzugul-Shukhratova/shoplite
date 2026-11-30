@@ -8,7 +8,7 @@ import math
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import verify_jwt_in_request
-from psycopg.errors import ForeignKeyViolation, UniqueViolation
+from psycopg.errors import RestrictViolation, UniqueViolation
 
 from . import db
 from .guards import admin_required
@@ -204,8 +204,10 @@ def update_product(product_id):
 def delete_product(product_id):
     try:
         deleted = db.execute("DELETE FROM products WHERE id = %s", (product_id,))
-    except ForeignKeyViolation:
-        # order_items references products with ON DELETE RESTRICT: a product
+    except RestrictViolation:
+        # order_items references products with ON DELETE RESTRICT, which
+        # Postgres reports as SQLSTATE 23001 (a distinct error class from
+        # 23503 ForeignKeyViolation): a product
         # that appears in any order must stay for the record; deactivate it.
         return jsonify(
             message="Product has order history and cannot be deleted. Deactivate it instead."
