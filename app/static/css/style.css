@@ -1,0 +1,74 @@
+/* ShopLite custom styles on top of Bootstrap 5. */
+
+.product-card {
+  transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.product-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0.75rem 1.5rem rgba(0, 0, 0, 0.18) !important;
+}
+
+.product-card .card-img-top {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background-color: #f2f2f2;
+}
+
+.product-card .card-title a {
+  color: #212529;
+}
+
+.price {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.page-hero {
+  background: linear-gradient(135deg, #212529 0%, #495057 100%);
+  color: #fff;
+}
+
+.chart-box {
+  position: relative;
+  height: 300px;
+}
+
+.stat-card .stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+/* Hide the number input spinners inside quantity controls. */
+.quantity-input::-webkit-outer-spin-button,
+.quantity-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.quantity-input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+@media (max-width: 575.98px) {
+  .product-card .card-title {
+    font-size: 0.95rem;
+  }
+
+  .price {
+    font-size: 1.05rem;
+  }
+
+  .page-hero h1 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-card,
+  .product-card:hover {
+    transition: none;
+    transform: none;
+  }
+}

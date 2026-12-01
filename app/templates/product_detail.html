@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} · ShopLite{% endblock %}
+
+{% block content %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="/">Home</a></li>
+    <li class="breadcrumb-item"><a href="/?category={{ product.category_name }}">{{ product.category_name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ product.name }}</li>
+  </ol>
+</nav>
+
+<div class="row g-4">
+  <div class="col-12 col-md-6">
+    <img class="img-fluid rounded-3 shadow-sm w-100" src="{{ product.image_url }}" alt="{{ product.name }}">
+  </div>
+  <div class="col-12 col-md-6">
+    <p class="text-muted mb-1">{{ product.category_name }}</p>
+    <h1 class="h3">{{ product.name }}</h1>
+    <p class="price my-3">{{ "${}%.2f"|format(product.price) }}</p>
+
+    {% if product.stock == 0 %}
+    <p class="badge text-bg-danger fs-6">Out of stock</p>
+    {% elif product.stock < 10 %}
+    <p class="badge text-bg-warning fs-6">Only {{ product.stock }} left in stock</p>
+    {% else %}
+    <p class="badge text-bg-success fs-6">In stock</p>
+    {% endif %}
+
+    <p class="mt-3">{{ product.description or "" }}</p>
+
+    <div class="row g-2 align-items-end mt-4" style="max-width: 24rem;">
+      <div class="col-5 col-sm-4">
+        <label class="form-label small mb-0" for="quantity">Quantity</label>
+        <input class="form-control quantity-input" type="number" id="quantity" name="quantity"
+               value="1" min="1" max="{{ product.stock }}" step="1" inputmode="numeric">
+        <div class="invalid-feedback">Enter a quantity between 1 and {{ product.stock }}.</div>
+      </div>
+      <div class="col-7 col-sm-8">
+        <button class="btn btn-primary w-100 py-2" type="button" id="add-button"
+                {{ 'disabled' if product.stock == 0 }}>
+          <i class="bi bi-bag-plus me-1"></i>Add to cart
+        </button>
+      </div>
+    </div>
+    <noscript><p class="alert alert-warning mt-3 mb-0">Adding items to the cart needs JavaScript.</p></noscript>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  const button = document.getElementById("add-button");
+  const input = document.getElementById("quantity");
+  const max = {{ product.stock }};
+  const product = {
+    id: {{ product.id }},
+    name: {{ product.name | tojson }},
+  };
+
+  if (button) {
+    button.addEventListener("click", async () => {
+      // Client-side check for quick feedback; the server validates again.
+      const quantity = Number(input.value);
+      const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= max;
+      input.classList.toggle("is-invalid", !valid);
+      if (!valid) return;
+
+      if (!ShopLite.session()) {
+        location.href = "/login?next=" + encodeURIComponent(location.pathname);
+        return;
+      }
+
+      button.disabled = true;
+      const result = await ShopLite.api("POST", "/api/cart", { product_id: product.id, quantity });
+      button.disabled = false;
+      if (result.ok) {
+        ShopLite.toast(`Added ${quantity} × ${product.name} to your cart.`, "success");
+        ShopLite.updateCartBadge();
+      } else {
+        ShopLite.toast(result.data.message, "warning");
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

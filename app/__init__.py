@@ -17,7 +17,9 @@ from .auth import bp as auth_bp
 from .cart import bp as cart_bp
 from .config import get_config
 from .orders import bp as orders_bp
+from .pages import bp as pages_bp
 from .products import bp as products_bp
+from .products import categories_bp
 
 
 class ApiJSONProvider(DefaultJSONProvider):
@@ -54,6 +56,8 @@ def create_app(config_name=None):
     app.register_blueprint(cart_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(categories_bp)
+    app.register_blueprint(pages_bp)
 
     @app.get("/api/health")
     def health():

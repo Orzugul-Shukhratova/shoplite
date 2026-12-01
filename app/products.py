@@ -15,8 +15,10 @@ from .guards import admin_required
 from .validation import validate_product
 
 bp = Blueprint("products", __name__, url_prefix="/api/products")
+categories_bp = Blueprint("categories", __name__, url_prefix="/api/categories")
 
-_SELECT = """
+# Joined product row used by every read, so API and page responses match.
+PRODUCT_SELECT = """
     SELECT p.id, p.category_id, c.name AS category_name, p.name, p.description,
            p.price, p.stock, p.image_url, p.is_active, p.created_at
     FROM products p
@@ -42,6 +44,19 @@ def _pagination():
     except ValueError:
         return None
     return page, per_page
+
+
+@categories_bp.get("")
+def list_categories():
+    """Public list of categories, used for filter menus."""
+    categories = db.fetch_all(
+        """SELECT c.id, c.name, COUNT(p.id) AS products
+           FROM categories c
+           LEFT JOIN products p ON p.category_id = c.id AND p.is_active
+           GROUP BY c.id
+           ORDER BY c.name"""
+    )
+    return jsonify(categories=categories), 200
 
 
 @bp.get("")
@@ -93,7 +108,7 @@ def list_products():
     )["n"]
 
     products = db.fetch_all(
-        _SELECT + where + f" ORDER BY {sort} LIMIT %s OFFSET %s",
+        PRODUCT_SELECT + where + f" ORDER BY {sort} LIMIT %s OFFSET %s",
         (*params, per_page, (page - 1) * per_page),
     )
 
@@ -108,7 +123,7 @@ def list_products():
 
 @bp.get("/<int:product_id>")
 def get_product(product_id):
-    product = db.fetch_one(_SELECT + " WHERE p.id = %s", (product_id,))
+    product = db.fetch_one(PRODUCT_SELECT + " WHERE p.id = %s", (product_id,))
     if product is None:
         return jsonify(message="Product not found."), 404
     return jsonify(product=product), 200
@@ -152,7 +167,7 @@ def create_product():
             errors={"name": "A product with this name already exists."},
         ), 409
 
-    product = db.fetch_one(_SELECT + " WHERE p.id = %s", (row["id"],))
+    product = db.fetch_one(PRODUCT_SELECT + " WHERE p.id = %s", (row["id"],))
     return jsonify(message="Product created.", product=product), 201
 
 
@@ -195,7 +210,7 @@ def update_product(product_id):
     if updated == 0:
         return jsonify(message="Product not found."), 404
 
-    product = db.fetch_one(_SELECT + " WHERE p.id = %s", (product_id,))
+    product = db.fetch_one(PRODUCT_SELECT + " WHERE p.id = %s", (product_id,))
     return jsonify(message="Product updated.", product=product), 200
 
 

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ShopLite, a lightweight e-commerce store prototype.">
+  <title>{% block title %}ShopLite{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top" aria-label="Main navigation">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/">
+        <i class="bi bi-bag-heart-fill me-1" aria-hidden="true"></i>ShopLite
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#shop-nav"
+              aria-controls="shop-nav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="shop-nav">
+        <form class="d-flex my-2 my-lg-0 me-lg-auto" action="/" method="get" role="search">
+          <div class="input-group">
+            <input class="form-control" type="search" name="q" placeholder="Search products"
+                   aria-label="Search products" value="{{ request.args.get('q', '') }}">
+            <button class="btn btn-warning" type="submit" aria-label="Search">
+              <i class="bi bi-search" aria-hidden="true"></i>
+            </button>
+          </div>
+        </form>
+        <div class="d-flex align-items-center flex-wrap gap-1" id="session-links"></div>
+        <a class="btn btn-warning position-relative ms-lg-2" href="/cart" aria-label="Shopping cart">
+          <i class="bi bi-cart-fill me-1" aria-hidden="true"></i><span class="d-none d-sm-inline">Cart</span>
+          <span id="cart-count" class="visually-hidden">0</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container my-4 flex-grow-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="bg-light border-top py-3 mt-auto">
+    <div class="container d-flex flex-wrap justify-content-between small text-muted">
+      <span>ShopLite &mdash; e-commerce prototype built with Flask, PostgreSQL and Bootstrap.</span>
+      <span>UDE5007CM Web Development coursework</span>
+    </div>
+  </footer>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
