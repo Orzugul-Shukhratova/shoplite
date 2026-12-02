@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout · ShopLite{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Checkout</h1>
+
+<div id="checkout-loading" class="text-center py-5">
+  <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+</div>
+
+<div id="checkout-empty" class="text-center py-5 d-none">
+  <i class="bi bi-bag-x display-3 text-muted"></i>
+  <p class="lead text-muted mt-2">There is nothing to check out yet.</p>
+  <a class="btn btn-primary" href="/">Browse products</a>
+</div>
+
+<div id="checkout-flow" class="d-none">
+  <div class="row g-4">
+    <div class="col-12 col-lg-7">
+      <section id="step-address" class="card shadow-sm border-0 mb-3">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-1"><span class="badge text-bg-primary me-2">1</span>Delivery details</h2>
+          <p class="text-muted small">No real payment is taken. Payment is simulated on the next step.</p>
+          <div data-form-error class="d-none mt-3"></div>
+          <form id="address-form" novalidate>
+            <div class="mb-3">
+              <label class="form-label" for="shipping_address">Shipping address</label>
+              <textarea class="form-control" id="shipping_address" name="shipping_address" rows="3" required
+                        minlength="10" maxlength="255" autocomplete="street-address"
+                        placeholder="Street, building, city, postcode"></textarea>
+              <div class="invalid-feedback">Enter your full address (10 to 255 characters).</div>
+            </div>
+            <button class="btn btn-primary" type="submit" id="place-order">
+              <i class="bi bi-clipboard-check me-1"></i>Place order
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section id="step-payment" class="card shadow-sm border-0 mb-3 d-none">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-1"><span class="badge text-bg-primary me-2">2</span>Payment</h2>
+          <p class="text-muted small mb-3">
+            Order <strong id="pending-order-id"></strong> is reserved. Stock has been set aside for you.
+          </p>
+          <div class="alert alert-warning py-2 small">
+            <i class="bi bi-info-circle me-1"></i>This is a simulation: no card details are asked for and no money moves.
+          </div>
+          <div data-form-error class="d-none mt-3"></div>
+          <button class="btn btn-success btn-lg w-100 py-2" type="button" id="pay-button">
+            <i class="bi bi-credit-card me-1"></i>Pay <span id="pay-amount"></span>
+          </button>
+          <a class="btn btn-link d-block mx-auto mt-2 small" href="/orders">Pay later from my orders</a>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-lg-5">
+      <div class="card shadow-sm border-0">
+        <div class="card-body p-4">
+          <h2 class="h5">Order summary</h2>
+          <ul class="list-group list-group-flush mb-3" id="summary-lines"></ul>
+          <div class="d-flex justify-content-between">
+            <span class="fw-semibold">Total</span>
+            <span class="price" id="summary-total"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="step-done" class="d-none">
+  <div class="card shadow-sm border-0 text-center p-4 p-md-5">
+    <i class="bi bi-check-circle-fill text-success display-3"></i>
+    <h2 class="h3 mt-3">Thank you, your order is confirmed</h2>
+    <p class="text-muted mx-auto" style="max-width: 34rem;">
+      Payment was accepted by the simulated gateway.
+      Reference <strong id="payment-ref" class="text-break"></strong>.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <a class="btn btn-primary" id="view-order" href="/orders"><i class="bi bi-receipt me-1"></i>View order</a>
+      <a class="btn btn-outline-secondary" href="/">Continue shopping</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  if (!ShopLite.requireUser()) return;
+  const el = ShopLite.el;
+  const section = (id) => document.getElementById(id);
+  const steps = ["checkout-loading", "checkout-empty", "checkout-flow", "step-done"];
+
+  function show(name) {
+    steps.forEach((id) => section(id).classList.toggle("d-none", id !== name));
+    ["step-address", "step-payment"].forEach((id) => section(id).classList.add("d-none"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  let cart = null;
+
+  async function load() {
+    const result = await ShopLite.api("GET", "/api/cart");
+    if (!result.ok) {
+      show("checkout-empty");
+      ShopLite.toast(result.data.message, "danger");
+      return;
+    }
+    cart = result.data;
+    if (cart.count === 0) {
+      show("checkout-empty");
+      return;
+    }
+    section("summary-lines").replaceChildren(...cart.items.map(item => el("li",
+      { class: "list-group-item d-flex justify-content-between gap-3 px-0" },
+      el("span", {}, el("span", { class: "text-muted me-1" }, `${item.quantity} ×`), item.name),
+      el("span", { class: "text-nowrap" }, ShopLite.fmt.money(item.line_total)))));
+    section("summary-total").textContent = ShopLite.fmt.money(cart.total);
+    show("checkout-flow");
+    section("step-address").classList.remove("d-none");
+  }
+
+  const form = section("address-form");
+  const address = form.elements.shipping_address;
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // Minimum length is checked here for instant feedback and again by the API.
+    const valid = address.value.trim().length >= 10;
+    address.classList.toggle("is-invalid", !valid);
+    if (!valid) return;
+
+    ShopLite.formReset(form);
+    const button = section("place-order");
+    button.disabled = true;
+    const result = await ShopLite.api("POST", "/api/orders", { shipping_address: address.value.trim() });
+    button.disabled = false;
+    if (!result.ok) {
+      ShopLite.formError(form, result);
+      return;
+    }
+
+    section("pending-order-id").textContent = "#" + result.data.order_id;
+    section("pay-amount").textContent = ShopLite.fmt.money(result.data.total);
+    section("view-order").href = "/orders/" + result.data.order_id;
+    section("step-address").classList.add("d-none");
+    section("step-payment").classList.remove("d-none");
+    ShopLite.updateCartBadge();
+  });
+
+  section("pay-button").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const orderId = section("view-order").href.split("/").pop();
+    button.disabled = true;
+    const result = await ShopLite.api("POST", `/api/orders/${orderId}/pay`);
+    button.disabled = false;
+    if (!result.ok) {
+      ShopLite.toast(result.data.message, "warning");
+      return;
+    }
+    section("payment-ref").textContent = result.data.payment_ref;
+    steps.forEach((id) => section(id).classList.add("d-none"));
+    section("step-done").classList.remove("d-none");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  load();
+})();
+</script>
+{% endblock %}

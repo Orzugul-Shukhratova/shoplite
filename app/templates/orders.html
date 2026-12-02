@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Your orders · ShopLite{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Your orders</h1>
+  <a class="btn btn-link p-0" href="/">Continue shopping<i class="bi bi-arrow-right ms-1"></i></a>
+</div>
+
+<div id="orders-loading" class="text-center py-5">
+  <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+</div>
+
+<div id="orders-empty" class="text-center py-5 d-none">
+  <i class="bi bi-receipt display-3 text-muted"></i>
+  <p class="lead text-muted mt-2">You have not placed any orders yet.</p>
+  <a class="btn btn-primary" href="/">Browse products</a>
+</div>
+
+<div id="orders-body" class="d-none table-responsive">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Items</th>
+        <th scope="col" class="text-end">Total</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+    </thead>
+    <tbody id="orders-rows"></tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  if (!ShopLite.requireUser()) return;
+  const el = ShopLite.el;
+
+  async function load() {
+    const result = await ShopLite.api("GET", "/api/orders");
+    document.getElementById("orders-loading").classList.add("d-none");
+    if (!result.ok) {
+      ShopLite.toast(result.data.message, "danger");
+      return;
+    }
+    const orders = result.data.orders;
+    if (orders.length === 0) {
+      document.getElementById("orders-empty").classList.remove("d-none");
+      return;
+    }
+    document.getElementById("orders-rows").replaceChildren(...orders.map(order => el("tr", {},
+      el("td", {}, el("a", { href: `/orders/${order.id}`, class: "fw-semibold text-decoration-none" }, "#" + order.id)),
+      el("td", {}, ShopLite.fmt.date(order.created_at)),
+      el("td", {}, `${order.units} (${order.item_count} line${order.item_count === 1 ? "" : "s"})`),
+      el("td", { class: "text-end fw-semibold" }, ShopLite.fmt.money(order.total)),
+      el("td", {}, ShopLite.statusBadge(order.status)),
+      el("td", { class: "text-end" },
+        el("a", { href: `/orders/${order.id}`, class: "btn btn-sm btn-outline-primary" }, "View")))));
+    document.getElementById("orders-body").classList.remove("d-none");
+  }
+
+  load();
+})();
+</script>
+{% endblock %}

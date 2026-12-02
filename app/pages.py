@@ -62,3 +62,26 @@ def register():
 @bp.get("/account")
 def account():
     return render_template("account.html")
+
+
+# Cart, checkout and order pages are public shells: the API refuses to fill
+# them for anyone without a valid token, and the page script redirects to
+# the login page when there is no session.
+@bp.get("/cart")
+def cart():
+    return render_template("cart.html")
+
+
+@bp.get("/checkout")
+def checkout():
+    return render_template("checkout.html")
+
+
+@bp.get("/orders")
+def orders():
+    return render_template("orders.html")
+
+
+@bp.get("/orders/<int:order_id>")
+def order_detail(order_id):
+    return render_template("order_detail.html")

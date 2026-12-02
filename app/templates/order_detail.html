@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Order details · ShopLite{% endblock %}
+
+{% block content %}
+<div id="order-loading" class="text-center py-5">
+  <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+</div>
+
+<div id="order-missing" class="text-center py-5 d-none">
+  <i class="bi bi-question-octagon display-3 text-muted"></i>
+  <p class="lead text-muted mt-2">We could not find that order.</p>
+  <a class="btn btn-primary" href="/orders">Back to your orders</a>
+</div>
+
+<div id="order-body" class="d-none">
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="/orders">Your orders</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Order <span id="order-id"></span></li>
+    </ol>
+  </nav>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <h1 class="h3 mb-1">Order <span id="order-id-title"></span></h1>
+      <p class="text-muted mb-0">Placed <span id="order-date"></span></p>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <span id="order-status"></span>
+      <button class="btn btn-outline-danger d-none" type="button" id="cancel-order">
+        <i class="bi bi-x-circle me-1"></i>Cancel order
+      </button>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-8">
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr><th scope="col" class="d-none d-sm-table-cell" style="width: 84px;"></th><th scope="col">Product</th>
+              <th scope="col" class="text-end">Unit price</th><th scope="col" class="text-end">Quantity</th>
+              <th scope="col" class="text-end">Line total</th></tr>
+          </thead>
+          <tbody id="order-lines"></tbody>
+          <tfoot>
+            <tr><th scope="col" colspan="4" class="text-end">Total</th><th scope="col" class="text-end price" id="order-total"></th></tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+    <div class="col-12 col-lg-4">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h2 class="h6 text-muted">Delivering to</h2>
+          <p class="mb-3" id="order-address"></p>
+          <h2 class="h6 text-muted">Payment</h2>
+          <p class="mb-0" id="order-payment"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  if (!ShopLite.requireUser()) return;
+  const el = ShopLite.el;
+  const section = (id) => document.getElementById(id);
+  const orderId = location.pathname.split("/").pop();
+
+  let order = null;
+
+  function show(name) {
+    ["order-loading", "order-missing", "order-body"].forEach((id) => section(id).classList.toggle("d-none", id !== name));
+  }
+
+  async function load() {
+    const result = await ShopLite.api("GET", `/api/orders/${orderId}`);
+    if (!result.ok) {
+      show("order-missing");
+      return;
+    }
+    order = result.data.order;
+    const items = result.data.items;
+
+    section("order-id").textContent = "#" + order.id;
+    section("order-id-title").textContent = "#" + order.id;
+    section("order-date").textContent = ShopLite.fmt.date(order.created_at);
+    section("order-status").replaceChildren(ShopLite.statusBadge(order.status));
+    section("order-address").textContent = order.shipping_address;
+    section("order-payment").textContent = order.payment_ref
+      ? `Paid with the simulated gateway (reference ${order.payment_ref}).`
+      : "Not paid yet.";
+    section("order-total").textContent = ShopLite.fmt.money(order.total);
+
+    section("order-lines").replaceChildren(...items.map(item => el("tr", {},
+      el("td", { class: "d-none d-sm-table-cell" },
+        el("img", { src: item.image_url, alt: "", class: "rounded", width: "72", height: "54", style: "object-fit: cover;" })),
+      el("td", {}, item.name),
+      el("td", { class: "text-end" }, ShopLite.fmt.money(item.unit_price)),
+      el("td", { class: "text-end" }, String(item.quantity)),
+      el("td", { class: "text-end fw-semibold" }, ShopLite.fmt.money(item.line_total)))));
+
+    // Cancellation is possible while the order has not been dispatched.
+    const cancellable = order.status === "pending" || order.status === "paid";
+    section("cancel-order").classList.toggle("d-none", !cancellable);
+    show("order-body");
+  }
+
+  section("cancel-order").addEventListener("click", async () => {
+    if (!window.confirm("Cancel this order? The items go back into stock.")) return;
+    const result = await ShopLite.api("POST", `/api/orders/${orderId}/cancel`);
+    if (!result.ok) {
+      ShopLite.toast(result.data.message, "warning");
+      return;
+    }
+    ShopLite.toast("Your order has been cancelled.", "info");
+    await load();
+  });
+
+  load();
+})();
+</script>
+{% endblock %}

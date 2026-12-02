@@ -182,6 +182,16 @@ const ShopLite = (() => {
 
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
+  const ORDER_STYLES = {
+    pending: "warning text-dark", paid: "info text-dark", shipped: "primary",
+    delivered: "success", cancelled: "secondary",
+  };
+
+  function statusBadge(status) {
+    return el("span", { class: `badge rounded-pill text-bg-${ORDER_STYLES[status] || "secondary"} text-capitalize` },
+      status);
+  }
+
   // --- shared navigation ---------------------------------------------------
 
   function navLink(text, icon, href, style, onClick) {
@@ -255,7 +265,7 @@ const ShopLite = (() => {
 
   return {
     session, saveSession, logout, signOut, api, requireUser, el, toast, flash, formError, formReset,
-    updateCartBadge,
+    updateCartBadge, statusBadge,
     fmt: {
       money: (value) => money.format(Number(value)),
       date: (value) => new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }),
