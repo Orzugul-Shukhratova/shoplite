@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Create an account · ShopLite{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-6 col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h1 class="h3 mb-1">Create an account</h1>
+        <p class="text-muted">It takes a minute. No payment details are needed.</p>
+
+        <div data-form-error class="d-none mt-3"></div>
+
+        <form id="register-form" novalidate>
+          <div class="mb-3">
+            <label class="form-label" for="name">Full name</label>
+            <input class="form-control" type="text" id="name" name="name" required
+                   minlength="2" maxlength="100" autocomplete="name">
+            <div class="invalid-feedback">Enter your name (2 to 100 characters).</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="email">Email address</label>
+            <input class="form-control" type="email" id="email" name="email" required
+                   maxlength="255" autocomplete="email" inputmode="email">
+            <div class="invalid-feedback">Enter a valid email address.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control" type="password" id="password" name="password" required
+                   minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="password-hint">
+            <div id="password-hint" class="form-text">At least 8 characters, with at least one letter and one digit.</div>
+            <div class="invalid-feedback">Password must be at least 8 characters and contain a letter and a digit.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="confirm">Confirm password</label>
+            <input class="form-control" type="password" id="confirm" name="confirm" required
+                   autocomplete="new-password">
+            <div class="invalid-feedback">The two passwords do not match.</div>
+          </div>
+          <button class="btn btn-primary w-100 py-2" type="submit" id="register-button">
+            <i class="bi bi-person-plus me-1"></i>Create account
+          </button>
+        </form>
+
+        <p class="text-center small mt-3 mb-0">
+          Already have an account? <a href="/login">Log in</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  const form = document.getElementById("register-form");
+  const button = document.getElementById("register-button");
+  const fields = form.elements;
+
+  if (ShopLite.session()) {
+    location.replace("/");
+    return;
+  }
+
+  const strongEnough = (value) => /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/.test(value);
+
+  function check(input, valid) {
+    input.classList.toggle("is-invalid", !valid);
+    return valid;
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // Same rules as the server, applied first for instant feedback.
+    const valid = [
+      check(fields.name, fields.name.value.trim().length >= 2),
+      check(fields.email, fields.email.value.trim() !== "" && fields.email.checkValidity()),
+      check(fields.password, strongEnough(fields.password.value)),
+      check(fields.confirm, fields.confirm.value !== "" && fields.confirm.value === fields.password.value),
+    ].every(Boolean);
+    if (!valid) return;
+
+    ShopLite.formReset(form);
+    button.disabled = true;
+    const result = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: fields.name.value.trim(),
+        email: fields.email.value.trim(),
+        password: fields.password.value,
+      }),
+    }).then((res) => res.json().then((data) => ({ status: res.status, ok: res.ok, data })))
+      .catch(() => ({ ok: false, status: 0, data: { message: "Cannot reach the server. Try again." } }));
+    button.disabled = false;
+
+    if (!result.ok) {
+      ShopLite.formError(form, result);
+      return;
+    }
+    ShopLite.saveSession(result.data);
+    ShopLite.flash(`Welcome to ShopLite, ${result.data.user.name.split(" ")[0]}. Your account is ready.`);
+    location.href = "/";
+  });
+})();
+</script>
+{% endblock %}

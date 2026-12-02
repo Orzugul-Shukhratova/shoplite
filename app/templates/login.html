@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Log in · ShopLite{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-6 col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h1 class="h3 mb-1">Log in</h1>
+        <p class="text-muted">Welcome back. Your cart and orders are saved to your account.</p>
+
+        <div data-form-error class="d-none mt-3"></div>
+
+        <form id="login-form" novalidate>
+          <div class="mb-3">
+            <label class="form-label" for="email">Email address</label>
+            <input class="form-control" type="email" id="email" name="email" required
+                   autocomplete="email" inputmode="email">
+            <div class="invalid-feedback">Enter your email address.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control" type="password" id="password" name="password" required
+                   autocomplete="current-password">
+            <div class="invalid-feedback">Enter your password.</div>
+          </div>
+          <button class="btn btn-primary w-100 py-2" type="submit" id="login-button">
+            <i class="bi bi-box-arrow-in-right me-1"></i>Log in
+          </button>
+        </form>
+
+        <p class="text-center small mt-3 mb-0">
+          New to ShopLite? <a href="/register">Create an account</a>
+        </p>
+      </div>
+    </div>
+    <p class="text-center small text-muted mt-3">
+      Demo customer: demo@shoplite.test / Demo123!
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  const next = {{ next_url | tojson }};
+  const form = document.getElementById("login-form");
+  const button = document.getElementById("login-button");
+  const email = form.elements.email;
+  const password = form.elements.password;
+
+  if (ShopLite.session()) {
+    location.replace(next);
+    return;
+  }
+
+  function check(input, valid) {
+    input.classList.toggle("is-invalid", !valid);
+    return valid;
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // Client-side validation gives instant feedback; the server checks again.
+    const valid = [
+      check(email, email.value.trim() !== "" && email.checkValidity()),
+      check(password, password.value !== ""),
+    ].every(Boolean);
+    if (!valid) return;
+
+    ShopLite.formReset(form);
+    button.disabled = true;
+    const result = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.value.trim(), password: password.value }),
+    }).then((res) => res.json().then((data) => ({ status: res.status, ok: res.ok, data })))
+      .catch(() => ({ ok: false, status: 0, data: { message: "Cannot reach the server. Try again." } }));
+    button.disabled = false;
+
+    if (!result.ok) {
+      ShopLite.formError(form, result);
+      return;
+    }
+    ShopLite.saveSession(result.data);
+    ShopLite.flash(`Welcome back, ${result.data.user.name.split(" ")[0]}.`);
+    location.href = next;
+  });
+})();
+</script>
+{% endblock %}

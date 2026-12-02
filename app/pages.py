@@ -40,3 +40,25 @@ def product_detail(product_id):
     if product is None:
         abort(404)
     return render_template("product_detail.html", product=product)
+
+
+def _safe_next(target: str | None) -> str:
+    """Only allow a redirect to a path on this site (blocks open redirects)."""
+    if target and target.startswith("/") and not target.startswith("//"):
+        return target
+    return "/"
+
+
+@bp.get("/login")
+def login():
+    return render_template("login.html", next_url=_safe_next(request.args.get("next")))
+
+
+@bp.get("/register")
+def register():
+    return render_template("register.html")
+
+
+@bp.get("/account")
+def account():
+    return render_template("account.html")

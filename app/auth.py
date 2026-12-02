@@ -10,6 +10,8 @@ Security decisions (report sections 3/5 and viva):
   * Login failures return one generic message so attackers cannot learn
     whether the email or the password was wrong (user enumeration defence).
 """
+from datetime import datetime, timezone
+
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
@@ -27,6 +29,12 @@ from .validation import validate_registration
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 USER_COLUMNS = "id, name, email, role, created_at"
+
+
+def is_token_revoked(token_id: str) -> bool:
+    """Blocklist lookup, called by flask-jwt-extended for every request."""
+    row = db.fetch_one("SELECT 1 FROM revoked_tokens WHERE token_id = %s", (token_id,))
+    return row is not None
 
 
 def _tokens_for(user: dict) -> dict:
@@ -98,6 +106,26 @@ def refresh():
         "role": claims.get("role"),
         "email": claims.get("email"),
     })), 200
+
+
+@bp.post("/logout")
+@jwt_required(refresh=True)
+def logout():
+    """Sign out: revoke the refresh token so it can never mint new tokens.
+
+    The short-lived access token dies on its own within 15 minutes; without
+    this step the refresh token would stay usable for seven days.
+    """
+    claims = get_jwt()
+    expires = datetime.fromtimestamp(claims["exp"], tz=timezone.utc)
+    db.execute(
+        """INSERT INTO revoked_tokens (token_id, expires_at)
+           VALUES (%s, %s) ON CONFLICT (token_id) DO NOTHING""",
+        (claims["jti"], expires),
+    )
+    # Housekeeping: entries past their expiry can no longer match anything.
+    db.execute("DELETE FROM revoked_tokens WHERE expires_at < now()")
+    return jsonify(message="Signed out."), 200
 
 
 @bp.get("/me")

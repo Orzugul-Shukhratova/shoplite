@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Your account · ShopLite{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h1 class="h3 mb-4">Your account</h1>
+        <dl class="row mb-0" id="account-details">
+          <dt class="col-sm-4">Loading…</dt>
+        </dl>
+        <hr>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-outline-primary" href="/orders"><i class="bi bi-receipt me-1"></i>My orders</a>
+          <button class="btn btn-outline-danger" type="button" id="sign-out">
+            <i class="bi bi-box-arrow-right me-1"></i>Sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  const user = ShopLite.requireUser();
+  if (!user) return;
+  const el = ShopLite.el;
+  const rows = [
+    ["Name", user.name],
+    ["Email", user.email],
+    ["Role", user.role === "admin" ? "Store administrator" : "Customer"],
+    ["Member since", ShopLite.fmt.date(user.created_at)],
+  ];
+  document.getElementById("account-details").replaceChildren(
+    ...rows.map(([term, value]) => [
+      el("dt", { class: "col-sm-4 text-muted" }, term),
+      el("dd", { class: "col-sm-8", id: `detail-${term.toLowerCase().replace(/\s/g, "-")}` }, value),
+    ]).flat());
+
+  document.getElementById("sign-out").addEventListener("click", async () => {
+    await ShopLite.signOut();
+    ShopLite.flash("You have been signed out.", "info");
+    location.href = "/";
+  });
+})();
+</script>
+{% endblock %}

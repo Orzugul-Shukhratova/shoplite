@@ -14,6 +14,7 @@ from flask_jwt_extended import JWTManager
 from . import db
 from .admin import bp as admin_bp
 from .auth import bp as auth_bp
+from .auth import is_token_revoked
 from .cart import bp as cart_bp
 from .config import get_config
 from .orders import bp as orders_bp
@@ -50,6 +51,15 @@ def create_app(config_name=None):
 
     jwt = JWTManager(app)
     app.json = ApiJSONProvider(app)
+
+    # Tokens recorded at sign-out are refused for every protected route.
+    @jwt.token_in_blocklist_loader
+    def token_revoked(jwt_header, jwt_payload):
+        return is_token_revoked(jwt_payload["jti"])
+
+    @jwt.revoked_token_loader
+    def revoked_token(jwt_header, jwt_payload):
+        return jsonify(message="Token has been revoked. Please log in again."), 401
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)

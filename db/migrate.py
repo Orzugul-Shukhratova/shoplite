@@ -28,7 +28,7 @@ SEED_FILE = DB_DIR / "seed.sql"
 load_dotenv(DB_DIR.parent / ".env")
 
 # Reverse dependency order so FK references never block the drop.
-DROP_ORDER = ["order_items", "orders", "cart_items", "products", "categories", "users"]
+DROP_ORDER = ["revoked_tokens", "order_items", "orders", "cart_items", "products", "categories", "users"]
 
 
 def get_direct_url() -> str:

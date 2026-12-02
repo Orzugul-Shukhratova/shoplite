@@ -40,6 +40,14 @@ const ShopLite = (() => {
     updateCartBadge();
   }
 
+  /* Server-side sign-out: asks the API to revoke the refresh token so it
+   * cannot mint new access tokens, then forgets the session on this device. */
+  async function signOut() {
+    const current = session();
+    if (current) await send("POST", "/api/auth/logout", undefined, current.refreshToken);
+    logout();
+  }
+
   // --- API calls -----------------------------------------------------------
 
   async function send(method, url, body, token) {
@@ -200,10 +208,12 @@ const ShopLite = (() => {
       "Hi, ", el("strong", {}, firstName)));
     if (current.user.role === "admin") holder.append(navLink("Admin", "gear", "/admin", "warning"));
     holder.append(
+      navLink("Account", "person-circle", "/account", "outline-light"),
       navLink("My orders", "receipt", "/orders", "outline-light"),
       navLink("Sign out", "box-arrow-right", "#", "outline-light", async (event) => {
         event.preventDefault();
-        logout();
+        await signOut();
+        flash("You have been signed out.", "info");
         location.href = "/";
       }));
   }
@@ -220,13 +230,31 @@ const ShopLite = (() => {
     badge.classList.toggle("visually-hidden", count === 0);
   }
 
+  /* A toast that survives a page navigation: shown once on the next load. */
+  function flash(message, kind = "success") {
+    sessionStorage.setItem("shoplite.flash", JSON.stringify({ message, kind }));
+  }
+
+  function showFlashed() {
+    const raw = sessionStorage.getItem("shoplite.flash");
+    if (!raw) return;
+    sessionStorage.removeItem("shoplite.flash");
+    try {
+      const { message, kind } = JSON.parse(raw);
+      toast(message, kind);
+    } catch (err) {
+      /* ignore a malformed entry */
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     renderSessionLinks();
     updateCartBadge();
+    showFlashed();
   });
 
   return {
-    session, saveSession, logout, api, requireUser, el, toast, formError, formReset,
+    session, saveSession, logout, signOut, api, requireUser, el, toast, flash, formError, formReset,
     updateCartBadge,
     fmt: {
       money: (value) => money.format(Number(value)),

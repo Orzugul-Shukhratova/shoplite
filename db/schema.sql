@@ -1,7 +1,8 @@
 -- ShopLite database schema (PostgreSQL / Neon)
 --
--- Six related tables:
+-- Six related tables describe the shop:
 --   users, categories, products, cart_items, orders, order_items
+-- One more (revoked_tokens) supports authentication; see below.
 --
 -- Relational design notes (report section 4 / viva):
 --   * cart_items  = many-to-many junction between users and products (the live cart)
@@ -75,3 +76,12 @@ CREATE INDEX IF NOT EXISTS idx_products_category  ON products (category_id);
 CREATE INDEX IF NOT EXISTS idx_cart_items_user    ON cart_items (user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user        ON orders (user_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order  ON order_items (order_id);
+
+-- Operational table, not part of the shop's domain model: stores the IDs of
+-- refresh tokens that were signed out, so they cannot be used again.
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    token_id   VARCHAR(36) PRIMARY KEY,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expires ON revoked_tokens (expires_at);
