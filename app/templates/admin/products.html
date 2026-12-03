@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Manage products · ShopLite{% endblock %}
+
+{% block content %}
+{% set active = "products" %}
+{% include "admin/_nav.html" %}
+
+<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+  <form class="d-flex gap-2" id="product-search" role="search">
+    <input class="form-control" type="search" name="q" placeholder="Search by name" aria-label="Search products">
+    <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i><span class="visually-hidden">Search</span></button>
+  </form>
+  <button class="btn btn-primary" type="button" id="new-product"><i class="bi bi-plus-lg me-1"></i>New product</button>
+</div>
+
+<div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col" class="text-end">Price</th>
+        <th scope="col" class="text-end">Stock</th><th scope="col">Status</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+    </thead>
+    <tbody id="product-rows">
+      <tr><td colspan="6" class="text-center py-4"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<nav class="d-flex justify-content-between align-items-center" aria-label="Product pages">
+  <button class="btn btn-outline-secondary btn-sm" type="button" id="prev-page">Previous</button>
+  <span class="small text-muted" id="page-info"></span>
+  <button class="btn btn-outline-secondary btn-sm" type="button" id="next-page">Next</button>
+</nav>
+
+<div class="modal fade" id="product-modal" tabindex="-1" aria-labelledby="product-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form class="modal-content" id="product-form" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="product-modal-title">New product</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div data-form-error class="d-none mb-3"></div>
+        <div class="row">
+          <div class="col-12 col-md-8 mb-3">
+            <label class="form-label" for="name">Name</label>
+            <input class="form-control" id="name" name="name" required minlength="2" maxlength="150">
+            <div class="invalid-feedback">Name must be 2-150 characters.</div>
+          </div>
+          <div class="col-12 col-md-4 mb-3">
+            <label class="form-label" for="category_id">Category</label>
+            <select class="form-select" id="category_id" name="category_id" required>
+              {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+            <div class="invalid-feedback">Choose a category.</div>
+          </div>
+          <div class="col-6 mb-3">
+            <label class="form-label" for="price">Price (USD)</label>
+            <input class="form-control" id="price" name="price" type="number" step="0.01" min="0.01" required>
+            <div class="invalid-feedback">Price must be a positive number.</div>
+          </div>
+          <div class="col-6 mb-3">
+            <label class="form-label" for="stock">Stock</label>
+            <input class="form-control" id="stock" name="stock" type="number" step="1" min="0" required>
+            <div class="invalid-feedback">Stock must be a whole number, 0 or more.</div>
+          </div>
+          <div class="col-12 mb-3">
+            <label class="form-label" for="image_url">Image URL</label>
+            <input class="form-control" id="image_url" name="image_url" maxlength="500"
+                   placeholder="/static/img/products/books-01.svg">
+            <div class="invalid-feedback">At most 500 characters.</div>
+          </div>
+          <div class="col-12 mb-3">
+            <label class="form-label" for="description">Description</label>
+            <textarea class="form-control" id="description" name="description" rows="3" maxlength="2000"></textarea>
+            <div class="invalid-feedback">At most 2000 characters.</div>
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+              <label class="form-check-label" for="is_active">Visible in the store</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        <button type="submit" class="btn btn-primary" id="save-product">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  if (!ShopLite.requireUser("admin")) return;
+  const el = ShopLite.el;
+  const $ = (id) => document.getElementById(id);
+  const form = $("product-form");
+  const modal = bootstrap.Modal.getOrCreateInstance($("product-modal"));
+
+  let page = 1;
+  let totalPages = 1;
+  let query = "";
+  let editingId = null;
+
+  async function load() {
+    const params = new URLSearchParams({ include_inactive: "true", sort: "name", per_page: "15", page });
+    if (query) params.set("q", query);
+    const result = await ShopLite.api("GET", "/api/products?" + params);
+    if (!result.ok) {
+      ShopLite.toast(result.data.message, "danger");
+      return;
+    }
+    totalPages = result.data.total_pages;
+    $("page-info").textContent = `Page ${result.data.page} of ${totalPages} · ${result.data.total} products`;
+    $("prev-page").disabled = page <= 1;
+    $("next-page").disabled = page >= totalPages;
+
+    const products = result.data.products;
+    $("product-rows").replaceChildren(...(products.length ? products.map(row) : [
+      el("tr", {}, el("td", { colspan: "6", class: "text-center text-muted py-4" }, "No products match."))]));
+  }
+
+  function row(p) {
+    return el("tr", { class: p.is_active ? null : "table-secondary" },
+      el("td", {},
+        el("div", { class: "d-flex align-items-center gap-2" },
+          el("img", { src: p.image_url || "", alt: "", class: "rounded", width: "48", height: "36", style: "object-fit: cover;" }),
+          el("span", { class: "fw-semibold" }, p.name))),
+      el("td", {}, p.category_name),
+      el("td", { class: "text-end" }, ShopLite.fmt.money(p.price)),
+      el("td", { class: "text-end" + (p.stock < 10 ? " text-danger fw-semibold" : "") }, String(p.stock)),
+      el("td", {}, el("span", { class: `badge text-bg-${p.is_active ? "success" : "secondary"}` },
+        p.is_active ? "Active" : "Hidden")),
+      el("td", { class: "text-end text-nowrap" },
+        el("button", { type: "button", class: "btn btn-sm btn-outline-primary me-1", onclick: () => openForm(p) },
+          el("i", { class: "bi bi-pencil" }), el("span", { class: "visually-hidden" }, "Edit " + p.name)),
+        el("button", { type: "button", class: "btn btn-sm btn-outline-danger", onclick: () => remove(p) },
+          el("i", { class: "bi bi-trash" }), el("span", { class: "visually-hidden" }, "Delete " + p.name))));
+  }
+
+  function openForm(p) {
+    editingId = p ? p.id : null;
+    ShopLite.formReset(form);
+    form.reset();
+    $("product-modal-title").textContent = p ? "Edit product" : "New product";
+    if (p) {
+      for (const key of ["name", "category_id", "price", "stock", "image_url", "description"]) {
+        form.elements[key].value = p[key] ?? "";
+      }
+      form.elements.is_active.checked = p.is_active;
+    }
+    modal.show();
+  }
+
+  async function remove(p) {
+    if (!window.confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
+    const result = await ShopLite.api("DELETE", `/api/products/${p.id}`);
+    if (!result.ok) {
+      ShopLite.toast(result.data.message, "warning");
+      return;
+    }
+    ShopLite.toast("Product deleted.", "success");
+    load();
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    ShopLite.formReset(form);
+    // Browser checks first for instant feedback; the API validates again.
+    let valid = true;
+    for (const input of form.querySelectorAll("input, select, textarea")) {
+      if (!input.checkValidity()) {
+        input.classList.add("is-invalid");
+        valid = false;
+      }
+    }
+    if (!valid) return;
+
+    const f = form.elements;
+    const body = {
+      name: f.name.value.trim(),
+      category_id: Number(f.category_id.value),
+      price: Number(f.price.value),
+      stock: Number(f.stock.value),
+      image_url: f.image_url.value.trim() || null,
+      description: f.description.value.trim() || null,
+      is_active: f.is_active.checked,
+    };
+    $("save-product").disabled = true;
+    const result = editingId
+      ? await ShopLite.api("PUT", `/api/products/${editingId}`, body)
+      : await ShopLite.api("POST", "/api/products", body);
+    $("save-product").disabled = false;
+    if (!result.ok) {
+      ShopLite.formError(form, result);
+      return;
+    }
+    modal.hide();
+    ShopLite.toast(editingId ? "Product updated." : "Product created.", "success");
+    load();
+  });
+
+  $("new-product").addEventListener("click", () => openForm(null));
+  $("product-search").addEventListener("submit", (event) => {
+    event.preventDefault();
+    query = event.target.elements.q.value.trim();
+    page = 1;
+    load();
+  });
+  $("prev-page").addEventListener("click", () => { page--; load(); });
+  $("next-page").addEventListener("click", () => { page++; load(); });
+
+  load();
+})();
+</script>
+{% endblock %}

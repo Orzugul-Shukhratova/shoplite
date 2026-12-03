@@ -120,7 +120,10 @@ cancelling restores stock.
 
 Implemented: six-table PostgreSQL schema with seed data, connection pooling,
 authentication API, product catalogue with search and filters, cart, checkout
-transaction, order history with payment simulation, and admin endpoints.
+transaction, order history with payment simulation, admin endpoints, and the
+web interface: storefront, account, cart, checkout and order pages, plus an
+admin area (dashboard with Chart.js charts at `/admin`, product management at
+`/admin/products`, order status management at `/admin/orders`).
 
-Not built yet: the web interface, rate limiting and security headers,
-automated tests, and deployment. See the commit history for progress.
+Not built yet: rate limiting and security headers, automated tests, and
+deployment. See the commit history for progress.

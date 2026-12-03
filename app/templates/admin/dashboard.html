@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Admin dashboard · ShopLite{% endblock %}
+
+{% block content %}
+{% set active = "dashboard" %}
+{% include "admin/_nav.html" %}
+
+<div id="stats-loading" class="text-center py-5">
+  <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+</div>
+
+<div id="stats-body" class="d-none">
+  <div class="row g-3 mb-4">
+    {% for key, label, icon in [
+      ("revenue", "Revenue", "cash-coin"),
+      ("orders", "Orders", "receipt"),
+      ("customers", "Customers", "people"),
+      ("products", "Active products", "box-seam"),
+      ("low_stock", "Low stock (under 10)", "exclamation-triangle")] %}
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <div class="text-muted small"><i class="bi bi-{{ icon }} me-1"></i>{{ label }}</div>
+          <div class="fs-4 fw-bold" data-stat="{{ key }}"></div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-8">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <h2 class="h6">Revenue, last 14 days</h2>
+          <canvas id="revenue-chart" height="140" role="img" aria-label="Revenue per day for the last 14 days"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-body">
+          <h2 class="h6">Sales by category</h2>
+          <canvas id="category-chart" role="img" aria-label="Share of revenue by product category"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h2 class="h6">Top products</h2>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr><th scope="col">Product</th><th scope="col" class="text-end">Units sold</th>
+                  <th scope="col" class="text-end">Revenue</th></tr>
+              </thead>
+              <tbody id="top-products"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.js/chart.umd.min.js') }}"></script>
+<script>
+(() => {
+  "use strict";
+
+  if (!ShopLite.requireUser("admin")) return;
+  const el = ShopLite.el;
+  const money = ShopLite.fmt.money;
+
+  async function load() {
+    const result = await ShopLite.api("GET", "/api/admin/stats");
+    document.getElementById("stats-loading").classList.add("d-none");
+    if (!result.ok) {
+      ShopLite.toast(result.data.message, "danger");
+      return;
+    }
+    const s = result.data;
+
+    for (const node of document.querySelectorAll("[data-stat]")) {
+      const key = node.dataset.stat;
+      node.textContent = key === "revenue" ? money(s[key]) : String(s[key]);
+    }
+
+    document.getElementById("top-products").replaceChildren(...(s.top_products.length
+      ? s.top_products.map(p => el("tr", {},
+          el("td", {}, p.name),
+          el("td", { class: "text-end" }, String(p.units)),
+          el("td", { class: "text-end" }, money(p.revenue))))
+      : [el("tr", {}, el("td", { colspan: "3", class: "text-muted" }, "No sales yet."))]));
+
+    document.getElementById("stats-body").classList.remove("d-none");
+
+    // Fill in the days without sales so the line shows real gaps as zero.
+    const byDay = new Map(s.revenue_by_day.map(r => [r.day.slice(0, 10), r.revenue]));
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push(d.toISOString().slice(0, 10));
+    }
+
+    new Chart(document.getElementById("revenue-chart"), {
+      type: "line",
+      data: {
+        labels: days.map(d => d.slice(5)),
+        datasets: [{ label: "Revenue", data: days.map(d => byDay.get(d) || 0), tension: 0.3, fill: true }],
+      },
+      options: {
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => money(c.parsed.y) } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: v => money(v) } } },
+      },
+    });
+
+    if (s.sales_by_category.length === 0) {
+      document.getElementById("category-chart").replaceWith(el("p", { class: "text-muted mb-0" }, "No sales yet."));
+      return;
+    }
+    new Chart(document.getElementById("category-chart"), {
+      type: "doughnut",
+      data: {
+        labels: s.sales_by_category.map(r => r.category),
+        datasets: [{ data: s.sales_by_category.map(r => r.revenue) }],
+      },
+      options: {
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: { callbacks: { label: c => `${c.label}: ${money(c.parsed)}` } },
+        },
+      },
+    });
+  }
+
+  load();
+})();
+</script>
+{% endblock %}

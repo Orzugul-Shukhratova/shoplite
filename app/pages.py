@@ -12,6 +12,7 @@ delivered by the API only after the JWT is checked.
 from flask import Blueprint, abort, render_template, request
 
 from . import db
+from .admin import ALLOWED_TRANSITIONS
 from .products import PRODUCT_SELECT
 
 bp = Blueprint("pages", __name__)
@@ -85,3 +86,22 @@ def orders():
 @bp.get("/orders/<int:order_id>")
 def order_detail(order_id):
     return render_template("order_detail.html")
+
+
+# Admin pages are shells too: every admin API call is refused with 403
+# unless the JWT carries the admin role, so the shell itself exposes nothing.
+@bp.get("/admin")
+def admin_dashboard():
+    return render_template("admin/dashboard.html")
+
+
+@bp.get("/admin/products")
+def admin_products():
+    return render_template("admin/products.html", categories=_categories())
+
+
+@bp.get("/admin/orders")
+def admin_orders():
+    # The page offers only the moves the API will accept (single source of truth).
+    transitions = {status: sorted(nxt) for status, nxt in ALLOWED_TRANSITIONS.items()}
+    return render_template("admin/orders.html", transitions=transitions)

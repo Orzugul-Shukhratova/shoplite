@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Manage orders · ShopLite{% endblock %}
+
+{% block content %}
+{% set active = "orders" %}
+{% include "admin/_nav.html" %}
+
+<div class="d-flex align-items-center gap-2 mb-3">
+  <label class="form-label mb-0" for="status-filter">Status</label>
+  <select class="form-select w-auto" id="status-filter">
+    <option value="">All</option>
+    {% for status in transitions %}<option value="{{ status }}" class="text-capitalize">{{ status | capitalize }}</option>{% endfor %}
+  </select>
+</div>
+
+<div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead>
+      <tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Placed</th>
+        <th scope="col" class="text-end">Total</th><th scope="col">Status</th><th scope="col">Change status</th></tr>
+    </thead>
+    <tbody id="order-rows">
+      <tr><td colspan="6" class="text-center py-4"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<nav class="d-flex justify-content-between align-items-center" aria-label="Order pages">
+  <button class="btn btn-outline-secondary btn-sm" type="button" id="prev-page">Previous</button>
+  <span class="small text-muted" id="page-info"></span>
+  <button class="btn btn-outline-secondary btn-sm" type="button" id="next-page">Next</button>
+</nav>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  "use strict";
+
+  if (!ShopLite.requireUser("admin")) return;
+  const el = ShopLite.el;
+  const $ = (id) => document.getElementById(id);
+  const TRANSITIONS = {{ transitions | tojson }};
+
+  let page = 1;
+  let status = "";
+
+  async function load() {
+    const params = new URLSearchParams({ per_page: "15", page });
+    if (status) params.set("status", status);
+    const result = await ShopLite.api("GET", "/api/admin/orders?" + params);
+    if (!result.ok) {
+      ShopLite.toast(result.data.message, "danger");
+      return;
+    }
+    const d = result.data;
+    $("page-info").textContent = `Page ${d.page} of ${d.total_pages} · ${d.total} orders`;
+    $("prev-page").disabled = page <= 1;
+    $("next-page").disabled = page >= d.total_pages;
+    $("order-rows").replaceChildren(...(d.orders.length ? d.orders.map(row) : [
+      el("tr", {}, el("td", { colspan: "6", class: "text-center text-muted py-4" }, "No orders found."))]));
+  }
+
+  function row(o) {
+    const next = TRANSITIONS[o.status] || [];
+    const select = el("select", { class: "form-select form-select-sm w-auto", "aria-label": `New status for order ${o.id}` },
+      el("option", { value: "" }, next.length ? "Move to…" : "Final"),
+      next.map(s => el("option", { value: s }, s[0].toUpperCase() + s.slice(1))));
+    select.disabled = next.length === 0;
+    select.addEventListener("change", () => change(o, select));
+
+    return el("tr", {},
+      el("td", { class: "fw-semibold" }, "#" + o.id),
+      el("td", {}, o.customer_email),
+      el("td", {}, ShopLite.fmt.date(o.created_at)),
+      el("td", { class: "text-end" }, ShopLite.fmt.money(o.total)),
+      el("td", {}, ShopLite.statusBadge(o.status)),
+      el("td", {}, select));
+  }
+
+  async function change(o, select) {
+    const target = select.value;
+    if (!target) return;
+    if (target === "cancelled" && !window.confirm(`Cancel order #${o.id}? Its items go back into stock.`)) {
+      select.value = "";
+      return;
+    }
+    select.disabled = true;
+    const result = await ShopLite.api("PATCH", `/api/admin/orders/${o.id}/status`, { status: target });
+    if (!result.ok) ShopLite.toast(result.data.message, "warning");
+    else ShopLite.toast(`Order #${o.id} is now ${target}.`, "success");
+    load();
+  }
+
+  $("status-filter").addEventListener("change", (event) => {
+    status = event.target.value;
+    page = 1;
+    load();
+  });
+  $("prev-page").addEventListener("click", () => { page--; load(); });
+  $("next-page").addEventListener("click", () => { page++; load(); });
+
+  load();
+})();
+</script>
+{% endblock %}
