@@ -47,7 +47,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 (() => {
   "use strict";
 

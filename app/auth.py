@@ -24,6 +24,7 @@ from psycopg.errors import UniqueViolation
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db
+from .security import limiter
 from .validation import validate_registration
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -51,6 +52,7 @@ def _tokens_for(user: dict) -> dict:
 
 
 @bp.post("/register")
+@limiter.limit("10 per hour")
 def register():
     data = request.get_json(silent=True)
     if data is None:
@@ -77,6 +79,7 @@ def register():
 
 
 @bp.post("/login")
+@limiter.limit("5 per minute; 30 per hour")
 def login():
     data = request.get_json(silent=True)
     if data is None:

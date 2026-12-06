@@ -10,6 +10,7 @@ from decimal import Decimal
 from flask import Flask, jsonify
 from flask.json.provider import DefaultJSONProvider
 from flask_jwt_extended import JWTManager
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import db
 from .admin import bp as admin_bp
@@ -21,6 +22,7 @@ from .orders import bp as orders_bp
 from .pages import bp as pages_bp
 from .products import bp as products_bp
 from .products import categories_bp
+from .security import init_security, limiter
 
 
 class ApiJSONProvider(DefaultJSONProvider):
@@ -49,6 +51,13 @@ def create_app(config_name=None):
     if app.config.get("DATABASE_URL"):
         db.init_pool(app.config["DATABASE_URL"])
 
+    # In production the app sits behind the platform's TLS proxy: trust its
+    # X-Forwarded-For/-Proto so rate limits key on the real client IP and
+    # HTTPS is detected (otherwise force_https would redirect forever).
+    if not app.debug:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+    init_security(app)
+
     jwt = JWTManager(app)
     app.json = ApiJSONProvider(app)
 
@@ -70,6 +79,7 @@ def create_app(config_name=None):
     app.register_blueprint(pages_bp)
 
     @app.get("/api/health")
+    @limiter.exempt  # polled by the hosting platform's health checks
     def health():
         """Liveness probe: reports app status and database reachability."""
         payload = {"status": "ok"}

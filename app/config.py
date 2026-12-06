@@ -28,6 +28,11 @@ class Config:
     # Reject request bodies larger than 1 MB (roadmap: request size limits).
     MAX_CONTENT_LENGTH = 1 * 1024 * 1024
 
+    # Rate-limit counters (Flask-Limiter). memory:// suits one process; use a
+    # Redis URL when several workers must share the counts.
+    RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    RATELIMIT_HEADERS_ENABLED = True  # X-RateLimit-* headers show clients their budget
+
 
 class DevelopmentConfig(Config):
     DEBUG = True

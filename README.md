@@ -24,6 +24,7 @@ shoplite/
 │   ├── auth.py           Authentication API (blueprint)
 │   ├── config.py         Environment-driven configuration
 │   ├── db.py             Connection pool and parameterised query helpers
+│   ├── security.py       Security headers (CSP) and rate limiting
 │   └── validation.py     Server-side input validation
 ├── db/
 │   ├── schema.sql        Six related tables, constraints and indexes
@@ -87,8 +88,8 @@ All `/api/auth/me`, `/api/auth/refresh`, `/api/cart`, `/api/orders` and
 | Method | URI | Access | Success | Errors |
 |---|---|---|---|---|
 | GET | /api/health | public | 200 | 503 |
-| POST | /api/auth/register | public | 201 | 400, 409 |
-| POST | /api/auth/login | public | 200 | 400, 401 |
+| POST | /api/auth/register | public | 201 | 400, 409, 429 |
+| POST | /api/auth/login | public | 200 | 400, 401, 429 |
 | POST | /api/auth/refresh | token | 200 | 401 |
 | GET | /api/auth/me | token | 200 | 401, 404 |
 | GET | /api/products | public | 200 | 400 |
@@ -116,6 +117,22 @@ stock and empties the cart atomically. Order statuses follow a state machine
 (pending → paid → shipped → delivered, with cancellation allowed while active);
 cancelling restores stock.
 
+## Security hardening
+
+- **Headers** (Flask-Talisman): a Content-Security-Policy that only runs
+  scripts from this site or inline blocks carrying a per-request nonce,
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and a strict
+  referrer policy. Outside debug mode, HTTP is redirected to HTTPS and HSTS
+  is sent.
+- **Rate limiting** (Flask-Limiter, per client IP): login 5 per minute and
+  30 per hour, registration 10 per hour, everything else 300 per minute.
+  Over the limit the API answers `429` with a JSON message; `X-RateLimit-*`
+  headers show the remaining budget. `/api/health` is exempt.
+- In production the app trusts one proxy hop (`ProxyFix`) so limits use the
+  real client IP and HTTPS is detected behind the platform's load balancer.
+  Counters live in memory; set `RATELIMIT_STORAGE_URI` to a Redis URL when
+  running more than one worker.
+
 ## Status
 
 Implemented: six-table PostgreSQL schema with seed data, connection pooling,
@@ -125,5 +142,6 @@ web interface: storefront, account, cart, checkout and order pages, plus an
 admin area (dashboard with Chart.js charts at `/admin`, product management at
 `/admin/products`, order status management at `/admin/orders`).
 
-Not built yet: rate limiting and security headers, automated tests, and
-deployment. See the commit history for progress.
+Security headers and rate limiting are in place.
+
+Not built yet: automated tests and deployment. See the commit history for progress.
