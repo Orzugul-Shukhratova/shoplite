@@ -30,6 +30,8 @@ shoplite/
 │   ├── schema.sql        Six related tables, constraints and indexes
 │   ├── seed.sql          Demo accounts, categories and sample products
 │   └── migrate.py        Applies schema and seed data
+├── tests/                pytest suite (validation, functional, security)
+├── pytest.ini
 ├── neon.ts               Neon project configuration (Postgres service)
 ├── .env.example          Template for the required environment variables
 ├── requirements.txt
@@ -69,6 +71,27 @@ Neon, but any PostgreSQL works.
    ```bash
    .venv\Scripts\python -m flask --app "app:create_app()" run
    ```
+
+## Running the tests
+
+```bash
+.venv\Scripts\python -m pytest
+```
+
+73 tests in four files:
+
+| File | Covers |
+|---|---|
+| `tests/test_validation.py` | Server-side validators for registration, products and checkout (no database) |
+| `tests/test_auth.py` | Registration, password hashing, login, token refresh, sign-out revocation |
+| `tests/test_shop.py` | Catalogue filters, cart, checkout transaction, stock, price snapshots, payment and cancellation |
+| `tests/test_security.py` | Admin-only routes (401/403), per-user record isolation, order state machine, SQL injection, XSS escaping, security headers and CSP nonce, request size limit, rate limiting |
+
+Database tests run in a separate `shoplite_test` schema that is dropped and
+rebuilt from `db/schema.sql` and `db/seed.sql` on every run, so the real
+tables are never touched. They use `TEST_DATABASE_URL` if set, otherwise
+`DATABASE_URL_UNPOOLED` from `.env`; with neither, only the validation tests
+run.
 
 ## Demo accounts
 
@@ -142,6 +165,6 @@ web interface: storefront, account, cart, checkout and order pages, plus an
 admin area (dashboard with Chart.js charts at `/admin`, product management at
 `/admin/products`, order status management at `/admin/orders`).
 
-Security headers and rate limiting are in place.
+Security headers, rate limiting and an automated test suite are in place.
 
-Not built yet: automated tests and deployment. See the commit history for progress.
+Not built yet: deployment. See the commit history for progress.
