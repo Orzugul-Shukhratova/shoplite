@@ -9,7 +9,9 @@ DATABASE_URL_UNPOOLED (direct connection) - see db/migrations notes.
 Named prepared statements are disabled (prepare_threshold=None) because
 transaction-mode pooling reuses server sessions across clients.
 """
+import logging
 import os
+import threading
 
 from flask import current_app
 from psycopg import Connection
