@@ -47,6 +47,16 @@ def create_app(config_name=None):
     app = Flask(__name__)
     app.config.from_object(config_name or get_config())
 
+    # Fail fast in production rather than run with guessable signing keys
+    # (anyone could forge an admin JWT) or without a database.
+    if not app.debug:
+        for key in ("SECRET_KEY", "JWT_SECRET_KEY"):
+            value = app.config.get(key) or ""
+            if len(value) < 32 or value.startswith(("dev-only", "change-me")):
+                raise RuntimeError(f"{key} must be set to a random string of 32+ characters in production.")
+        if not app.config.get("DATABASE_URL"):
+            raise RuntimeError("DATABASE_URL must be set in production.")
+
     # Wire the PostgreSQL connection pool when a database URL is configured.
     if app.config.get("DATABASE_URL"):
         db.init_pool(app.config["DATABASE_URL"])

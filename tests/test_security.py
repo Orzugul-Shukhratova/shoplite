@@ -119,3 +119,30 @@ def test_login_is_rate_limited(client, rate_limited):
 
 def test_health_check_is_not_rate_limited(client, rate_limited):
     assert {client.get("/api/health").status_code for _ in range(10)} == {200}
+
+
+# --- production configuration guard (no database needed) --------------------
+
+def _production(**overrides):
+    from app.config import ProductionConfig
+    strong = "x" * 40
+    attrs = {"SECRET_KEY": strong, "JWT_SECRET_KEY": strong, "DATABASE_URL": "", **overrides}
+    return type("Cfg", (ProductionConfig,), attrs)
+
+
+@pytest.mark.parametrize("key, value", [
+    ("SECRET_KEY", "dev-only-not-for-production"),
+    ("JWT_SECRET_KEY", "change-me-to-another-long-random-string"),
+    ("JWT_SECRET_KEY", "short"),
+    ("SECRET_KEY", ""),
+])
+def test_production_refuses_weak_secrets(key, value):
+    from app import create_app
+    with pytest.raises(RuntimeError, match=key):
+        create_app(_production(**{key: value}, DATABASE_URL="postgresql://unused"))
+
+
+def test_production_requires_a_database_url():
+    from app import create_app
+    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+        create_app(_production())

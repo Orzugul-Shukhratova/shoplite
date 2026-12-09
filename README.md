@@ -29,9 +29,11 @@ shoplite/
 ├── db/
 │   ├── schema.sql        Six related tables, constraints and indexes
 │   ├── seed.sql          Demo accounts, categories and sample products
-│   └── migrate.py        Applies schema and seed data
+│   ├── migrate.py        Applies schema and seed data
+│   └── set_password.py   Sets a new password for an account
 ├── tests/                pytest suite (validation, functional, security)
 ├── pytest.ini
+├── render.yaml           Render Blueprint (deployment)
 ├── neon.ts               Neon project configuration (Postgres service)
 ├── .env.example          Template for the required environment variables
 ├── requirements.txt
@@ -78,14 +80,14 @@ Neon, but any PostgreSQL works.
 .venv\Scripts\python -m pytest
 ```
 
-73 tests in four files:
+78 tests in four files:
 
 | File | Covers |
 |---|---|
 | `tests/test_validation.py` | Server-side validators for registration, products and checkout (no database) |
 | `tests/test_auth.py` | Registration, password hashing, login, token refresh, sign-out revocation |
 | `tests/test_shop.py` | Catalogue filters, cart, checkout transaction, stock, price snapshots, payment and cancellation |
-| `tests/test_security.py` | Admin-only routes (401/403), per-user record isolation, order state machine, SQL injection, XSS escaping, security headers and CSP nonce, request size limit, rate limiting |
+| `tests/test_security.py` | Admin-only routes (401/403), per-user record isolation, order state machine, SQL injection, XSS escaping, security headers and CSP nonce, request size limit, rate limiting, production secret checks |
 
 Database tests run in a separate `shoplite_test` schema that is dropped and
 rebuilt from `db/schema.sql` and `db/seed.sql` on every run, so the real
@@ -100,8 +102,50 @@ run.
 | admin@shoplite.test | Admin123! | admin |
 | demo@shoplite.test | Demo123! | customer |
 
-These are demo credentials. Change the admin password before any public
-deployment.
+These are demo credentials and they are public. Change the admin password
+before deploying (see below).
+
+## Deployment (Render)
+
+The live app runs on Render's free plan, reading the same Neon database.
+`render.yaml` is a Render Blueprint describing the whole service: build and
+start commands (Gunicorn), health check, region and environment variables.
+
+1. Push the repository to GitHub.
+2. Lock the admin account, because its seeded password is published here:
+
+   ```bash
+   .venv\Scripts\python db/set_password.py admin@shoplite.test
+   ```
+
+3. In the Render dashboard choose **New → Blueprint**, connect the GitHub
+   repository and pick `main`. Render reads `render.yaml`.
+4. When asked for `DATABASE_URL`, paste Neon's **pooled** connection string
+   (the host contains `-pooler`, with `sslmode=require`). Render generates
+   `SECRET_KEY` and `JWT_SECRET_KEY` itself; secrets never enter Git.
+5. Click **Apply**. When the deploy finishes, open
+   `https://<service>.onrender.com/api/health`; it should report
+   `{"database": "ok", "status": "ok"}`.
+
+Every later push to `main` redeploys automatically, and Render only switches
+traffic once `/api/health` answers 200.
+
+How production differs from development:
+
+- `FLASK_ENV=production` turns off debug mode. The app refuses to start
+  unless both signing keys are random strings of 32+ characters and
+  `DATABASE_URL` is set, so it can never run with guessable keys.
+- Render terminates HTTPS and forwards requests; `ProxyFix` trusts that one
+  hop, so plain HTTP is redirected to HTTPS and HSTS is sent.
+- Gunicorn runs one worker with four threads, so the in-memory rate-limit
+  counters stay exact. More workers need a shared Redis
+  `RATELIMIT_STORAGE_URI`.
+- Database traffic goes through Neon's pooled endpoint over TLS; the schema
+  is applied separately with `db/migrate.py` over the direct endpoint.
+
+Free-plan services sleep after 15 minutes without traffic, and the first
+request afterwards takes up to a minute. Open the site a minute before a
+demo.
 
 ## API
 
@@ -165,6 +209,5 @@ web interface: storefront, account, cart, checkout and order pages, plus an
 admin area (dashboard with Chart.js charts at `/admin`, product management at
 `/admin/products`, order status management at `/admin/orders`).
 
-Security headers, rate limiting and an automated test suite are in place.
-
-Not built yet: deployment. See the commit history for progress.
+Security headers, rate limiting, an automated test suite and the Render
+deployment configuration are in place. See the commit history for progress.
