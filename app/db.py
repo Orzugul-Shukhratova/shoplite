@@ -16,19 +16,31 @@ from psycopg import Connection
 from psycopg_pool import ConnectionPool
 
 _pool: ConnectionPool | None = None
+_url: str | None = None
+_pool_pid: int | None = None
+_orphans: list = []  # pools inherited across a fork; kept referenced so they are never finalised
+_lock = threading.Lock()
 
 
-def init_pool(database_url: str) -> ConnectionPool:
-    """Create the global connection pool. Called once from create_app()."""
-    global _pool
+def _open_pool() -> None:
+    global _pool, _pool_pid
     _pool = ConnectionPool(
-        conninfo=database_url,
+        conninfo=_url,
         min_size=1,
         max_size=5,
         open=True,
         # connect_timeout turns a silent hang into a logged error within 10 s.
         kwargs={"prepare_threshold": None, "connect_timeout": 10},
     )
+    _pool_pid = os.getpid()
+
+
+def init_pool(database_url: str) -> ConnectionPool:
+    """Create the global connection pool. Called once from create_app()."""
+    global _url
+    logging.basicConfig(level=logging.WARNING)  # show psycopg.pool connection errors in the logs
+    _url = database_url
+    _open_pool()
     return _pool
 
 
@@ -44,6 +56,14 @@ def get_conn() -> Connection:
     """Borrow a connection from the pool (use as a context manager)."""
     if _pool is None:
         raise RuntimeError("Database pool not initialised")
+    # Gunicorn can build the app in its parent process and then fork the
+    # worker. The pool's background threads do not survive a fork, so the
+    # inherited pool would never open a connection: build a fresh one here.
+    if _pool_pid != os.getpid():
+        with _lock:
+            if _pool_pid != os.getpid():
+                _orphans.append(_pool)
+                _open_pool()
     return _pool.connection()
 
 
