@@ -99,6 +99,7 @@ def create_app(config_name=None):
         except RuntimeError as exc:
             payload["database"] = f"unconfigured: {exc}"
         except Exception as exc:  # pool/timeout/connection errors
+            app.logger.exception("database health check failed")  # full cause goes to the logs only
             payload["status"] = "degraded"
             payload["database"] = f"error: {type(exc).__name__}"
         return jsonify(payload), 200 if payload["status"] == "ok" else 503
