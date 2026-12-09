@@ -103,6 +103,13 @@ def create_app(config_name=None):
             payload["database"] = f"unconfigured: {exc}"
         except Exception as exc:  # pool/timeout/connection errors
             app.logger.exception("database health check failed")  # full cause goes to the logs only
+            # TEMPORARY DIAGNOSTIC: one direct connection, to see the real network/auth error.
+            try:
+                import psycopg
+                psycopg.connect(app.config["DATABASE_URL"], connect_timeout=8).close()
+                app.logger.error("DIAG direct connect OK")
+            except Exception as diag:
+                app.logger.error("DIAG direct connect failed: %s: %s", type(diag).__name__, diag)
             payload["status"] = "degraded"
             payload["database"] = f"error: {type(exc).__name__}"
         return jsonify(payload), 200 if payload["status"] == "ok" else 503
