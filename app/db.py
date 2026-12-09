@@ -26,7 +26,8 @@ def init_pool(database_url: str) -> ConnectionPool:
         min_size=1,
         max_size=5,
         open=True,
-        kwargs={"prepare_threshold": None},
+        # connect_timeout turns a silent hang into a logged error within 10 s.
+        kwargs={"prepare_threshold": None, "connect_timeout": 10},
     )
     return _pool
 
