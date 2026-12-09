@@ -5,6 +5,7 @@ handlers) is registered against the Flask app created here, so tests can
 build isolated instances with create_app().
 """
 import encodings.idna  # noqa: F401  load at boot: lazy lookup inside Gunicorn threads failed on Render
+import logging
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -45,6 +46,8 @@ class ApiJSONProvider(DefaultJSONProvider):
 
 def create_app(config_name=None):
     """Create and configure the Flask application."""
+    # Without a root handler the pool's "error connecting" warnings never reach the logs.
+    logging.basicConfig(level=logging.WARNING)
     app = Flask(__name__)
     app.config.from_object(config_name or get_config())
 
