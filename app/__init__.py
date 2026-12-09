@@ -4,6 +4,7 @@ Application factory: every part of the app (blueprints, middleware, error
 handlers) is registered against the Flask app created here, so tests can
 build isolated instances with create_app().
 """
+import encodings.idna  # noqa: F401  load at boot: lazy lookup inside Gunicorn threads failed on Render
 from datetime import date, datetime
 from decimal import Decimal
 
